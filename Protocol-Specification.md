@@ -1,4 +1,4 @@
-# Спецификация протокола LNSUPP v1.0
+# Спецификация протокола LNSUPP v1.1
 ## Общая информация.
 * **Название:** LNSUPP - Lightweight NSU Peer-to-peer Protocol.
 * **Версия:** 1
@@ -119,6 +119,26 @@ LNSUPP предназначен для обмена файлами и стрим
 2. `message` (String) - Текстовое описание ошибки (для логов).
 3. `retryable` (byte) - Флаг (0x00 или 0x01), указывающий, имеет ли смысл повторить запрос позже.
 
+#### 0x09 TRACKER_GET_MANIFEST_REQ:
+* **Направление:** Клиент -> Трекер.
+* **Описание:** Запрос полного манифеста файла (включая хеши чанков) перед началом скачивания.
+* **Payload:**
+1. `fileId` (String) - Идентификатор нужного файла.
+
+#### 0x0A TRACKER_GET_MANIFEST_RES:
+* **Направление:** Трекер -> Клиент.
+* **Описание:** Ответ с полным манифестом файла.
+* **Payload:**
+1. **Данные манифеста (FileManifest):**
+   * `fileId` (String) - Глобальный идентификатор файла (SHA-256).
+   * `originalName` (String) - Исходное имя файла на диске.
+   * `sizeBytes` (long) - Общий размер файла в байтах.
+   * `chunkSizeBytes` (long) - Размер одного чанка в байтах.
+   * `mediaType` (String) - MIME-тип файла.
+   * `chunkCount` (int) - Количество чанков в файле.
+   * **Массив хешей чанков** (Повторяется `chunkCount` раз):
+     * `chunkHash` (String) - SHA-256 хеш конкретного чанка.
+
 ---
 
 ### 2. Сообщения P2P (0x20 - 0x2F):
@@ -215,11 +235,17 @@ sequenceDiagram
     participant C as Клиент
     participant T as Трекер
 
+    Note over C, T: 1. Поиск в каталоге
     C->>T: 0x04 TRACKER_CATALOG_REQ (text="Matrix")
     T-->>C: 0x05 TRACKER_CATALOG_RES (CatalogPage)
     
-    Note over C: Пользователь выбрал файл
+    Note over C: Пользователь нажал "Скачать"
     
+    Note over C, T: 2. Получение метаданных для проверки
+    C->>T: 0x09 TRACKER_GET_MANIFEST_REQ (fileId)
+    T-->>C: 0x0A TRACKER_GET_MANIFEST_RES (FileManifest)
+    
+    Note over C, T: 3. Поиск владельцев файла
     C->>T: 0x06 TRACKER_GET_PEERS_REQ (fileId)
     T-->>C: 0x07 TRACKER_GET_PEERS_RES (PeerList)
 ```
